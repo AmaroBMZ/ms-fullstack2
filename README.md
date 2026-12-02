@@ -9,7 +9,7 @@ Backend organizado en cuatro microservicios Spring Boot, con persistencia Postgr
 
 ## Inicio
 
-Desde esta carpeta ejecuta `docker compose up --build`. La primera compilación descarga dependencias e imágenes. Para detener: `docker compose down`. Los datos se conservan en el volumen `pgdata`; no ejecutes `docker compose down -v` si quieres conservarlos.
+Antes del primer inicio, copia `.env.example` a `.env` y reemplaza `JWT_SECRET` por una clave aleatoria Base64 de al menos 32 bytes. Puedes generarla con `openssl rand -base64 32`. No subas `.env` a Git ni compartas su contenido. Luego ejecuta `docker compose up --build`. La primera compilación descarga dependencias e imágenes. Para detener: `docker compose down`. Los datos se conservan en el volumen `pgdata`; no ejecutes `docker compose down -v` si quieres conservarlos.
 
 | Servicio | Puerto | Swagger UI | Base de datos |
 |---|---:|---|---|
@@ -21,7 +21,25 @@ Desde esta carpeta ejecuta `docker compose up --build`. La primera compilación 
 
 El servicio de productos también se publica en `http://localhost:4040` para ser compatible con el demo actualizado de React. Allí están disponibles `GET /api/productos` y `GET /api/productos/{id}` (además de las rutas versionadas `/api/v1/productos`). El JSON de producto incluye `urlImagen` y `altImagen`.
 
-El servicio de usuarios guarda el campo `tipo` con uno de estos valores: `CLIENTE`, `VENDEDOR` o `ADMINISTRADOR`. Este dato clasifica al usuario; la autorización JWT debe configurarse por separado.
+El servicio de usuarios guarda el campo `tipo` con uno de estos valores: `CLIENTE`, `VENDEDOR` o `ADMINISTRADOR`. El inicio de sesión `POST /api/v1/usuarios/login` verifica la contraseña y devuelve un JWT firmado HS256, válido por 30 minutos, junto al perfil público del usuario. Los cuatro servicios validan la firma, vigencia y emisor del token con la misma `JWT_SECRET`; la contraseña y su hash nunca se incluyen en la respuesta. El registro público siempre crea usuarios `CLIENTE`; crear usuarios con roles privilegiados requiere autorización de administrador.
+
+### Acceso por rol
+
+| Recurso | Acceso |
+|---|---|
+| Catálogo de productos (GET) | Público |
+| Crear o modificar productos | `VENDEDOR` o `ADMINISTRADOR` |
+| Registro de cliente e inicio de sesión | Público |
+| Consultar y administrar usuarios | `ADMINISTRADOR` |
+| Crear una encomienda | `CLIENTE` |
+| Consultar seguimiento por código | Token válido |
+| Listar o modificar encomiendas | `VENDEDOR` o `ADMINISTRADOR` |
+| Eliminar encomiendas | `ADMINISTRADOR` |
+| Enviar un mensaje de contacto | Público |
+| Consultar o administrar mensajes | `ADMINISTRADOR` |
+| Swagger y OpenAPI | Público |
+
+En Swagger, autentica las operaciones protegidas con `Authorization: Bearer <accessToken>`. La tienda web debe guardar el token recibido al iniciar sesión y enviarlo en sus peticiones protegidas.
 
 ## Rutas principales
 

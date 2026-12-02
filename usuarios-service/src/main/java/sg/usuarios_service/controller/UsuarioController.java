@@ -4,15 +4,19 @@ import jakarta.validation.Valid;
 import org.springframework.web.bind.annotation.*;
 import sg.usuarios_service.model.Usuario;
 import sg.usuarios_service.service.UsuarioService;
+import sg.usuarios_service.security.JwtTokenService;
+import sg.usuarios_service.model.TipoUsuario;
 @RestController @RequestMapping("/api/v1/usuarios") @CrossOrigin(origins = {"http://localhost:5173", "http://localhost:3000"})
 public class UsuarioController {
     private final UsuarioService service;
-    public UsuarioController(UsuarioService service) { this.service = service; }
+    private final JwtTokenService tokens;
+    public UsuarioController(UsuarioService service, JwtTokenService tokens) { this.service = service; this.tokens = tokens; }
     @GetMapping public List<Usuario> listar() { return service.listar(); }
     @GetMapping("/{id}") public Usuario obtener(@PathVariable Long id) { return service.obtener(id); }
 
-    @PostMapping public Usuario crear(@Valid @RequestBody Usuario x) { return service.crear(x); }
-    @PostMapping("/login") public Usuario login(@Valid @RequestBody LoginRequest x) { return service.autenticar(x.correo(), x.clave()); }
+    @PostMapping public Usuario crear(@Valid @RequestBody Usuario x) { x.setTipo(TipoUsuario.CLIENTE); return service.crear(x); }
+    @PostMapping("/admin") public Usuario crearAdmin(@Valid @RequestBody Usuario x) { return service.crear(x); }
+    @PostMapping("/login") public AuthResponse login(@Valid @RequestBody LoginRequest x) { return tokens.emitir(service.autenticar(x.correo(), x.clave())); }
     @PutMapping("/{id}") public Usuario actualizar(@PathVariable Long id, @Valid @RequestBody Usuario d) { return service.actualizar(id, d); }
     @DeleteMapping("/{id}") public void eliminar(@PathVariable Long id) { service.eliminar(id); }
 }
