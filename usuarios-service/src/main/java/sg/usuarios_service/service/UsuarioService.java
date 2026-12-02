@@ -4,6 +4,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
 import sg.usuarios_service.model.Usuario;
+import sg.usuarios_service.controller.ActualizarCuentaRequest;
 
 import sg.usuarios_service.repository.UsuarioRepository;
 import java.util.UUID;
@@ -34,6 +35,29 @@ import org.springframework.security.crypto.password.PasswordEncoder;
         Usuario x = repository.findByCorreoIgnoreCase(correo).orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Correo o contraseña incorrectos"));
         if (x.getClaveHash() == null || !passwordEncoder.matches(clave, x.getClaveHash())) throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Correo o contraseña incorrectos");
         return x;
+    }
+    public Usuario actualizarCuenta(String correoActual, ActualizarCuentaRequest d) {
+        Usuario x = repository.findByCorreoIgnoreCase(correoActual)
+            .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "La cuenta ya no existe."));
+        if (d == null) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "El cuerpo es obligatorio");
+        boolean cambiarCorreo = d.correo() != null && !d.correo().isBlank() && !d.correo().equalsIgnoreCase(x.getCorreo());
+        boolean cambiarClave = d.claveNueva() != null && !d.claveNueva().isBlank();
+        if (cambiarCorreo || cambiarClave) {
+            if (d.claveActual() == null || x.getClaveHash() == null || !passwordEncoder.matches(d.claveActual(), x.getClaveHash()))
+                throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "La contraseña actual no es correcta.");
+        }
+        if (cambiarCorreo && repository.findByCorreoIgnoreCase(d.correo()).filter(u -> !u.getId().equals(x.getId())).isPresent())
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Ese correo pertenece a otra cuenta.");
+        if (d.nombre() != null && !d.nombre().isBlank()) x.setNombre(d.nombre().trim());
+        if (d.correo() != null && !d.correo().isBlank()) x.setCorreo(d.correo().trim());
+        if (d.telefono() != null) x.setTelefono(d.telefono());
+        if (d.direccion() != null) x.setDireccion(d.direccion());
+        if (cambiarClave) {
+            if (d.claveNueva().length() < 4 || d.claveNueva().length() > 100)
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "La nueva contraseña debe tener entre 4 y 100 caracteres.");
+            x.setClaveHash(passwordEncoder.encode(d.claveNueva()));
+        }
+        return repository.save(x);
     }
     public void eliminar(Long id) { if (!repository.existsById(id)) throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Registro no encontrado: " + id); repository.deleteById(id); }
 }

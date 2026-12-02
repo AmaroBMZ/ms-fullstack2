@@ -30,7 +30,7 @@ El servicio de usuarios guarda el campo `tipo` con uno de estos valores: `CLIENT
 | Catálogo de productos (GET) | Público |
 | Crear o modificar productos | `VENDEDOR` o `ADMINISTRADOR` |
 | Registro de cliente e inicio de sesión | Público |
-| Consultar y administrar usuarios | `ADMINISTRADOR` |
+| Consultar y administrar usuarios | `ADMINISTRADOR`; cada usuario puede actualizar su propio perfil y credenciales en `/api/v1/usuarios/me` |
 | Crear una encomienda | `CLIENTE` |
 | Consultar seguimiento por código | Token válido |
 | Listar o modificar encomiendas | `VENDEDOR` o `ADMINISTRADOR` |
