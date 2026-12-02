@@ -12,6 +12,7 @@ public class UsuarioController {
     @GetMapping("/{id}") public Usuario obtener(@PathVariable Long id) { return service.obtener(id); }
 
     @PostMapping public Usuario crear(@Valid @RequestBody Usuario x) { return service.crear(x); }
+    @PostMapping("/login") public Usuario login(@Valid @RequestBody LoginRequest x) { return service.autenticar(x.correo(), x.clave()); }
     @PutMapping("/{id}") public Usuario actualizar(@PathVariable Long id, @Valid @RequestBody Usuario d) { return service.actualizar(id, d); }
     @DeleteMapping("/{id}") public void eliminar(@PathVariable Long id) { service.eliminar(id); }
 }
