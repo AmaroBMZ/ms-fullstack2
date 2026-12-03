@@ -7,7 +7,7 @@ import sg.contacto_service.model.EstadoContacto;
 @Entity public class MensajeContacto {
     @Id @GeneratedValue(strategy = GenerationType.IDENTITY) private Long id;
     @NotBlank private String nombre;
-    @NotBlank @Email private String correo;
+    @Email private String correo;
     @NotBlank private String asunto;
     @NotBlank @Column(length = 3000) private String mensaje;
     @Enumerated(EnumType.STRING) private EstadoContacto estado = EstadoContacto.NUEVO;

@@ -1,58 +1,70 @@
+name: sikosis-integration
 services:
-  mysql:
-    image: mysql:8.4
-    container_name: tienda-mysql
+  postgres-db:
+    image: postgres:15-alpine
+    container_name: sikosis-postgres
     restart: unless-stopped
     environment:
-      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-root123}
-      MYSQL_USER: ${MYSQL_USER:-app}
-      MYSQL_PASSWORD: ${MYSQL_PASSWORD:-app123}
-      MYSQL_DATABASE: tienda
+      POSTGRES_DB: postgres
+      POSTGRES_USER: ${POSTGRES_USER:?Define POSTGRES_USER en .env}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Define POSTGRES_PASSWORD en .env}
     ports:
-      - "3307:3306"
+      - "${POSTGRES_PORT:-5434}:5432"
     volumes:
-      - mysql-data:/var/lib/mysql
-      - ./docker/mysql/init.sql:/docker-entrypoint-initdb.d/01-init.sql:ro
+      - pgdata:/var/lib/postgresql/data
+      - ./docker/postgres/init.sql:/docker-entrypoint-initdb.d/01-init.sql:ro
     healthcheck:
-      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -u root -p$${MYSQL_ROOT_PASSWORD} --silent"]
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d postgres"]
       interval: 5s
       timeout: 5s
       retries: 20
   productos-service:
     build: ./productos-service
-    ports: ["8081:8081", "4040:8081"]
+    ports: ["${PRODUCTOS_PORT:-8085}:8081"]
     environment:
       SERVER_PORT: 8081
-      SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/productos_db?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC
-      SPRING_DATASOURCE_USERNAME: ${MYSQL_USER:-app}
-      SPRING_DATASOURCE_PASSWORD: ${MYSQL_PASSWORD:-app123}
-    depends_on: {mysql: {condition: service_healthy}}
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres-db:5432/productos_db
+      SPRING_DATASOURCE_USERNAME: ${POSTGRES_USER:?Define POSTGRES_USER en .env}
+      SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD:?Define POSTGRES_PASSWORD en .env}
+      JWT_SECRET: ${JWT_SECRET:?Define JWT_SECRET en .env}
+    depends_on:
+      postgres-db: {condition: service_healthy}
   usuarios-service:
     build: ./usuarios-service
-    ports: ["8082:8082"]
+    ports: ["${USUARIOS_PORT:-8086}:8082"]
     environment:
       SERVER_PORT: 8082
-      SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/usuarios_db?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC
-      SPRING_DATASOURCE_USERNAME: ${MYSQL_USER:-app}
-      SPRING_DATASOURCE_PASSWORD: ${MYSQL_PASSWORD:-app123}
-    depends_on: {mysql: {condition: service_healthy}}
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres-db:5432/usuarios_db
+      SPRING_DATASOURCE_USERNAME: ${POSTGRES_USER:?Define POSTGRES_USER en .env}
+      SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD:?Define POSTGRES_PASSWORD en .env}
+      JWT_SECRET: ${JWT_SECRET:?Define JWT_SECRET en .env}
+      ADMIN_INITIAL_EMAIL: ${ADMIN_INITIAL_EMAIL:-admin@sikosis.cl}
+      ADMIN_INITIAL_PASSWORD: ${ADMIN_INITIAL_PASSWORD:?Define ADMIN_INITIAL_PASSWORD en .env}
+      SELLER_INITIAL_EMAIL: ${SELLER_INITIAL_EMAIL:-vendedor@sikosis.cl}
+      SELLER_INITIAL_PASSWORD: ${SELLER_INITIAL_PASSWORD:?Define SELLER_INITIAL_PASSWORD en .env}
+    depends_on:
+      postgres-db: {condition: service_healthy}
   ordenes-service:
     build: ./ordenes-service
-    ports: ["8083:8083"]
+    ports: ["${ORDENES_PORT:-8087}:8083"]
     environment:
       SERVER_PORT: 8083
-      SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/ordenes_db?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC
-      SPRING_DATASOURCE_USERNAME: ${MYSQL_USER:-app}
-      SPRING_DATASOURCE_PASSWORD: ${MYSQL_PASSWORD:-app123}
-    depends_on: {mysql: {condition: service_healthy}}
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres-db:5432/ordenes_db
+      SPRING_DATASOURCE_USERNAME: ${POSTGRES_USER:?Define POSTGRES_USER en .env}
+      SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD:?Define POSTGRES_PASSWORD en .env}
+      JWT_SECRET: ${JWT_SECRET:?Define JWT_SECRET en .env}
+    depends_on:
+      postgres-db: {condition: service_healthy}
   contacto-service:
     build: ./contacto-service
-    ports: ["8084:8084"]
+    ports: ["${CONTACTO_PORT:-8088}:8084"]
     environment:
       SERVER_PORT: 8084
-      SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/contacto_db?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC
-      SPRING_DATASOURCE_USERNAME: ${MYSQL_USER:-app}
-      SPRING_DATASOURCE_PASSWORD: ${MYSQL_PASSWORD:-app123}
-    depends_on: {mysql: {condition: service_healthy}}
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres-db:5432/contacto_db
+      SPRING_DATASOURCE_USERNAME: ${POSTGRES_USER:?Define POSTGRES_USER en .env}
+      SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD:?Define POSTGRES_PASSWORD en .env}
+      JWT_SECRET: ${JWT_SECRET:?Define JWT_SECRET en .env}
+    depends_on:
+      postgres-db: {condition: service_healthy}
 volumes:
-  mysql-data:
+  pgdata:

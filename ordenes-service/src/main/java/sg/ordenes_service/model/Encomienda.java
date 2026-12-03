@@ -10,7 +10,7 @@ import sg.ordenes_service.model.EstadoEncomienda;
     @NotBlank private String nombreCliente;
     @NotBlank @Email private String correoCliente;
     @NotBlank private String direccionEnvio;
-    @NotBlank private String detallePedido;
+    @NotBlank @Column(length = 5000) private String detallePedido;
     @NotNull @PositiveOrZero private BigDecimal total;
     @Enumerated(EnumType.STRING) private EstadoEncomienda estado = EstadoEncomienda.EN_RECEPCION;
     private LocalDateTime fechaCreacion = LocalDateTime.now();

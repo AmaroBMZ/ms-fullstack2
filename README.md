@@ -1,52 +1,41 @@
-# API de productos
+# Sikosis Gaming API
 
-Backend organizado en cuatro microservicios Spring Boot, con persistencia MySQL y despliegue local mediante Docker Compose. Los servicios siguen el patrón del ejemplo del curso (controlador, servicio, repositorio JPA y entidad) y exponen rutas versionadas `/api/v1/`.
+Backend local de cuatro microservicios Spring Boot, PostgreSQL 15 y Docker Compose.
 
 ## Requisitos
 
 - Docker Desktop con Docker Compose
-- Java 21 y Maven solo si se ejecutan servicios fuera de Docker
+- Node.js 20+ para ejecutar el front local
+- Java 21 solo si se ejecuta un microservicio fuera de Docker
 
-## Inicio
+## Primera puesta en marcha
 
-Desde esta carpeta ejecuta `docker compose up --build`. La primera compilación descarga dependencias e imágenes. Para detener: `docker compose down`. Los datos se conservan en el volumen `mysql-data`; para borrarlos explícitamente: `docker compose down -v`.
+1. Copia `.env.example` a `.env` y define contraseñas propias. El archivo `.env` está ignorado por Git.
+2. Desde esta carpeta ejecuta `docker compose up --build -d`.
+3. Revisa el estado con `docker compose ps` y los registros con `docker compose logs -f`.
+4. Ejecuta el front en `http://localhost:5173` desde `Evaluacion-Semestral-Fullstack-2/sikosisGaming` con `npm install` y `npm run dev`.
 
-| Servicio | Puerto | Swagger UI | Base de datos |
-|---|---:|---|---|
-| Productos | 8081 | http://localhost:8081/swagger-ui.html | productos_db |
-| Usuarios | 8082 | http://localhost:8082/swagger-ui.html | usuarios_db |
-| Órdenes y seguimiento | 8083 | http://localhost:8083/swagger-ui.html | ordenes_db |
-| Contacto | 8084 | http://localhost:8084/swagger-ui.html | contacto_db |
-| MySQL | 3307 (host) | — | cuatro esquemas |
+PostgreSQL publica el puerto 5434 para no interferir con otros proyectos. Mantiene cuatro bases aisladas: `usuarios_db`, `productos_db`, `ordenes_db` y `contacto_db`. El volumen `pgdata` conserva los datos entre reinicios. `docker compose down` detiene el stack sin borrar el volumen; `docker compose down -v` sí borra la base completa.
 
-El servicio de productos también se publica en `http://localhost:4040` para ser compatible con el demo actualizado de React. Allí están disponibles `GET /api/productos` y `GET /api/productos/{id}` (además de las rutas versionadas `/api/v1/productos`). El JSON de producto incluye `urlImagen` y `altImagen`.
+## Swagger UI
 
-## Rutas principales
+| Servicio | Puerto local | Swagger UI |
+|---|---:|---|
+| Productos | 8085 | http://localhost:8085/swagger-ui.html |
+| Usuarios y autenticación | 8086 | http://localhost:8086/swagger-ui.html |
+| Órdenes | 8087 | http://localhost:8087/swagger-ui.html |
+| Contacto | 8088 | http://localhost:8088/swagger-ui.html |
 
-- `GET/POST /api/v1/productos`, `GET/PUT/DELETE /api/v1/productos/{id}`
-- `GET/POST /api/v1/usuarios`, `GET/PUT/DELETE /api/v1/usuarios/{id}`
-- `GET/POST /api/v1/mensajes`, `GET/PUT/DELETE /api/v1/mensajes/{id}`
-- `GET/POST /api/v1/encomiendas`, `GET/PUT/DELETE /api/v1/encomiendas/id/{id}`
-- Consultar seguimiento con `GET /api/v1/encomienda/{codigo}`, `GET /api/v1/encomiendas/{codigo}` o `GET /api/v1/encomiendas/seguimiento/{codigo}`; actualizarlo con `PUT` en esas rutas. El CRUD por ID usa `/api/v1/encomiendas/id/{id}`.
+En Usuarios, usa `POST /api/auth/login` con `{ "correo": "...", "password": "..." }`. Copia el token de la respuesta y pégalo en **Authorize** sin escribir el prefijo `Bearer`; Swagger lo añade. El registro público crea siempre una cuenta `ROLE_CLIENTE`.
 
-Al crear una encomienda, la API genera y devuelve un código único de seguimiento. Los estados permitidos son `EN_RECEPCION`, `EN_DESPACHO`, `EN_TRANSITO` y `ENTREGADO`. Los endpoints aceptan JSON; los campos obligatorios y formatos de correo se validan en el backend. CORS permite los orígenes locales `localhost:5173` y `localhost:3000`.
+`ADMIN_INITIAL_EMAIL` y `ADMIN_INITIAL_PASSWORD` crean el administrador local al iniciar por primera vez; `SELLER_INITIAL_EMAIL` y `SELLER_INITIAL_PASSWORD` crean el vendedor. Las contraseñas se almacenan con BCrypt. Cambiar `.env` después de haber creado esos usuarios no cambia las claves almacenadas; usa la operación de cambio de credenciales o recrea la base solo si aceptas borrar todos sus datos.
 
-### Ejemplos
+## Permisos principales
 
-Crear producto:
+- Catálogo de productos y seguimiento de pedidos: lectura pública.
+- Crear o editar productos: `ROLE_ADMIN` o `ROLE_VENDEDOR`; eliminar: `ROLE_ADMIN`.
+- Registro e inicio de sesión: públicos. Administración de usuarios: `ROLE_ADMIN`.
+- Crear pedido: `ROLE_CLIENTE`, `ROLE_VENDEDOR` o `ROLE_ADMIN`; historial propio: cliente autenticado; listado global y cambios: personal autorizado.
+- Enviar contacto: público; leer o administrar mensajes: `ROLE_ADMIN` o `ROLE_VENDEDOR`.
 
-```json
-{"nombre":"Teclado mecánico","categoria":"Accesorios","descripcion":"Teclado USB retroiluminado","precio":25990,"stock":12,"urlImagen":"https://ejemplo.cl/teclado.jpg"}
-```
-
-Crear encomienda/orden:
-
-```json
-{"nombreCliente":"Ana Pérez","correoCliente":"ana@ejemplo.cl","direccionEnvio":"Av. Central 123, Santiago","detallePedido":"Teclado mecánico x1","total":25990}
-```
-
-La respuesta incluye `codigoSeguimiento` y comienza en `EN_RECEPCION`. Para avanzar el estado, enviar por ejemplo `PUT /api/v1/encomienda/DINO-AB12CD34` con `{"estado":"EN_TRANSITO"}`. Al conectar el frontend, usar la URL local del servicio correspondiente y enviar/recibir JSON.
-
-## Configuración
-
-Las credenciales locales se parametrizan con `MYSQL_ROOT_PASSWORD`, `MYSQL_USER` y `MYSQL_PASSWORD`; los valores de desarrollo por defecto están definidos en `docker-compose.yml`. Cámbialos antes de publicar el sistema. Cada servicio lee la conexión desde `SPRING_DATASOURCE_URL`, `SPRING_DATASOURCE_USERNAME` y `SPRING_DATASOURCE_PASSWORD`.
+JWT stateless de 24 horas y una clave común para validar tokens en los cuatro servicios. Mantén `JWT_SECRET` aleatoria y privada; no publiques `.env`.

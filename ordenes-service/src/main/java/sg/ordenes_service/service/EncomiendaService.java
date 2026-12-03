@@ -13,6 +13,7 @@ import java.time.LocalDateTime;
     private final EncomiendaRepository repository;
     public EncomiendaService(EncomiendaRepository repository) { this.repository = repository; }
     public List<Encomienda> listar() { return repository.findAll(); }
+    public List<Encomienda> porCorreoCliente(String correo) { return repository.findByCorreoClienteIgnoreCaseOrderByFechaCreacionDesc(correo); }
     public Encomienda obtener(Long id) { return repository.findById(id).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Registro no encontrado: " + id)); }
     public Encomienda crear(Encomienda x) {
         if (x == null) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "El cuerpo es obligatorio");
