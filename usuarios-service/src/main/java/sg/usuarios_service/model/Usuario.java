@@ -1,5 +1,7 @@
 package sg.usuarios_service.model;
 
+
+
 import java.time.LocalDate;
 import java.util.HashSet;
 import java.util.Set;
@@ -14,6 +16,9 @@ import jakarta.persistence.JoinColumn;
 import jakarta.persistence.JoinTable;
 import jakarta.persistence.ManyToMany;
 import jakarta.persistence.Table;
+/**
+ * Modelo de datos de usuarios que JPA relaciona con las tablas de PostgreSQL.
+ */
 
 @Entity
 @Table(name = "usuarios")

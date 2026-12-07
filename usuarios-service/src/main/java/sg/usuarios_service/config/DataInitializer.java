@@ -1,5 +1,7 @@
 package sg.usuarios_service.config;
 
+
+
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.CommandLineRunner;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -10,6 +12,9 @@ import sg.usuarios_service.model.Rol;
 import sg.usuarios_service.model.Usuario;
 import sg.usuarios_service.repository.RolRepository;
 import sg.usuarios_service.repository.UsuarioRepository;
+/**
+ * Carga los datos iniciales requeridos por usuarios sin duplicarlos en reinicios.
+ */
 
 @Component
 public class DataInitializer implements CommandLineRunner {
@@ -26,6 +31,7 @@ public class DataInitializer implements CommandLineRunner {
         this.usuarios = usuarios;
         this.passwordEncoder = passwordEncoder;
     }
+    // Crea los datos iniciales que falten para que la aplicación pueda usarse al iniciar.
 
     @Override
     @Transactional

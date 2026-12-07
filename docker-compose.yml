@@ -1,5 +1,7 @@
+# Stack local: PostgreSQL persistente, provisión de roles y cuatro microservicios.
 name: sikosis-integration
 services:
+  # PostgreSQL persistente; publica el puerto local y conserva datos en pgdata.
   postgres-db:
     image: postgres:15-alpine
     container_name: sikosis-postgres
@@ -8,6 +10,10 @@ services:
       POSTGRES_DB: postgres
       POSTGRES_USER: ${POSTGRES_USER:?Define POSTGRES_USER en .env}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Define POSTGRES_PASSWORD en .env}
+      USUARIOS_DB_PASSWORD: ${USUARIOS_DB_PASSWORD:?Define USUARIOS_DB_PASSWORD en .env}
+      PRODUCTOS_DB_PASSWORD: ${PRODUCTOS_DB_PASSWORD:?Define PRODUCTOS_DB_PASSWORD en .env}
+      ORDENES_DB_PASSWORD: ${ORDENES_DB_PASSWORD:?Define ORDENES_DB_PASSWORD en .env}
+      CONTACTO_DB_PASSWORD: ${CONTACTO_DB_PASSWORD:?Define CONTACTO_DB_PASSWORD en .env}
     ports:
       - "${POSTGRES_PORT:-5434}:5432"
     volumes:
@@ -18,25 +24,44 @@ services:
       interval: 5s
       timeout: 5s
       retries: 20
+  # Crea los usuarios de aplicación y asigna cada base al microservicio correspondiente.
+  postgres-provisioner:
+    image: postgres:15-alpine
+    restart: "no"
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:?Define POSTGRES_USER en .env}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Define POSTGRES_PASSWORD en .env}
+      USUARIOS_DB_PASSWORD: ${USUARIOS_DB_PASSWORD:?Define USUARIOS_DB_PASSWORD en .env}
+      PRODUCTOS_DB_PASSWORD: ${PRODUCTOS_DB_PASSWORD:?Define PRODUCTOS_DB_PASSWORD en .env}
+      ORDENES_DB_PASSWORD: ${ORDENES_DB_PASSWORD:?Define ORDENES_DB_PASSWORD en .env}
+      CONTACTO_DB_PASSWORD: ${CONTACTO_DB_PASSWORD:?Define CONTACTO_DB_PASSWORD en .env}
+    volumes:
+      - ./docker/postgres/provision-roles.sh:/provision-roles.sh:ro
+    entrypoint: ["/bin/sh", "/provision-roles.sh"]
+    depends_on:
+      postgres-db: {condition: service_healthy}
+  # API REST de catálogo; se conecta a productos_db con su usuario limitado.
   productos-service:
     build: ./productos-service
     ports: ["${PRODUCTOS_PORT:-8085}:8081"]
     environment:
       SERVER_PORT: 8081
       SPRING_DATASOURCE_URL: jdbc:postgresql://postgres-db:5432/productos_db
-      SPRING_DATASOURCE_USERNAME: ${POSTGRES_USER:?Define POSTGRES_USER en .env}
-      SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD:?Define POSTGRES_PASSWORD en .env}
+      SPRING_DATASOURCE_USERNAME: productos_app
+      SPRING_DATASOURCE_PASSWORD: ${PRODUCTOS_DB_PASSWORD:?Define PRODUCTOS_DB_PASSWORD en .env}
       JWT_SECRET: ${JWT_SECRET:?Define JWT_SECRET en .env}
     depends_on:
       postgres-db: {condition: service_healthy}
+      postgres-provisioner: {condition: service_completed_successfully}
+  # API de cuentas, roles y JWT; se conecta a usuarios_db y crea las cuentas iniciales configuradas.
   usuarios-service:
     build: ./usuarios-service
     ports: ["${USUARIOS_PORT:-8086}:8082"]
     environment:
       SERVER_PORT: 8082
       SPRING_DATASOURCE_URL: jdbc:postgresql://postgres-db:5432/usuarios_db
-      SPRING_DATASOURCE_USERNAME: ${POSTGRES_USER:?Define POSTGRES_USER en .env}
-      SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD:?Define POSTGRES_PASSWORD en .env}
+      SPRING_DATASOURCE_USERNAME: usuarios_app
+      SPRING_DATASOURCE_PASSWORD: ${USUARIOS_DB_PASSWORD:?Define USUARIOS_DB_PASSWORD en .env}
       JWT_SECRET: ${JWT_SECRET:?Define JWT_SECRET en .env}
       ADMIN_INITIAL_EMAIL: ${ADMIN_INITIAL_EMAIL:-admin@sikosis.cl}
       ADMIN_INITIAL_PASSWORD: ${ADMIN_INITIAL_PASSWORD:?Define ADMIN_INITIAL_PASSWORD en .env}
@@ -44,27 +69,32 @@ services:
       SELLER_INITIAL_PASSWORD: ${SELLER_INITIAL_PASSWORD:?Define SELLER_INITIAL_PASSWORD en .env}
     depends_on:
       postgres-db: {condition: service_healthy}
+      postgres-provisioner: {condition: service_completed_successfully}
+  # API de pedidos; se conecta a ordenes_db con su usuario limitado.
   ordenes-service:
     build: ./ordenes-service
     ports: ["${ORDENES_PORT:-8087}:8083"]
     environment:
       SERVER_PORT: 8083
       SPRING_DATASOURCE_URL: jdbc:postgresql://postgres-db:5432/ordenes_db
-      SPRING_DATASOURCE_USERNAME: ${POSTGRES_USER:?Define POSTGRES_USER en .env}
-      SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD:?Define POSTGRES_PASSWORD en .env}
+      SPRING_DATASOURCE_USERNAME: ordenes_app
+      SPRING_DATASOURCE_PASSWORD: ${ORDENES_DB_PASSWORD:?Define ORDENES_DB_PASSWORD en .env}
       JWT_SECRET: ${JWT_SECRET:?Define JWT_SECRET en .env}
     depends_on:
       postgres-db: {condition: service_healthy}
+      postgres-provisioner: {condition: service_completed_successfully}
+  # API de mensajes; se conecta a contacto_db con su usuario limitado.
   contacto-service:
     build: ./contacto-service
     ports: ["${CONTACTO_PORT:-8088}:8084"]
     environment:
       SERVER_PORT: 8084
       SPRING_DATASOURCE_URL: jdbc:postgresql://postgres-db:5432/contacto_db
-      SPRING_DATASOURCE_USERNAME: ${POSTGRES_USER:?Define POSTGRES_USER en .env}
-      SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD:?Define POSTGRES_PASSWORD en .env}
+      SPRING_DATASOURCE_USERNAME: contacto_app
+      SPRING_DATASOURCE_PASSWORD: ${CONTACTO_DB_PASSWORD:?Define CONTACTO_DB_PASSWORD en .env}
       JWT_SECRET: ${JWT_SECRET:?Define JWT_SECRET en .env}
     depends_on:
       postgres-db: {condition: service_healthy}
+      postgres-provisioner: {condition: service_completed_successfully}
 volumes:
   pgdata:

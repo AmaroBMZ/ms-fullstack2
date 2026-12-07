@@ -1,9 +1,14 @@
 package sg.ordenes_service.model;
+
+
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import jakarta.persistence.*;
 import jakarta.validation.constraints.*;
 import sg.ordenes_service.model.EstadoEncomienda;
+/**
+ * Modelo de datos de ordenes que JPA relaciona con las tablas de PostgreSQL.
+ */
 @Entity public class Encomienda {
     @Id @GeneratedValue(strategy = GenerationType.IDENTITY) private Long id;
     private String codigoSeguimiento;

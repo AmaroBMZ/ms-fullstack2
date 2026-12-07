@@ -8,6 +8,7 @@ import io.swagger.v3.oas.models.security.SecurityRequirement;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
+/** Configura la definición OpenAPI y el acceso Bearer de Swagger para el microservicio de contacto. */
 @Configuration
 public class OpenApiConfig {
     @Bean

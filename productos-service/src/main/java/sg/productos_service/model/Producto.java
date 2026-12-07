@@ -1,8 +1,13 @@
 package sg.productos_service.model;
+
+
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import jakarta.persistence.*;
 import jakarta.validation.constraints.*;
+/**
+ * Modelo de datos de productos que JPA relaciona con las tablas de PostgreSQL.
+ */
 @Entity public class Producto {
     @Id @GeneratedValue(strategy = GenerationType.IDENTITY) private Long id;
     @Column(nullable = false, unique = true) @NotBlank private String codigo;

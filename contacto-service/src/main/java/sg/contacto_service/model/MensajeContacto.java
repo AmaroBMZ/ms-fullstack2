@@ -1,9 +1,14 @@
 package sg.contacto_service.model;
+
+
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import jakarta.persistence.*;
 import jakarta.validation.constraints.*;
 import sg.contacto_service.model.EstadoContacto;
+/**
+ * Modelo de datos de contacto que JPA relaciona con las tablas de PostgreSQL.
+ */
 @Entity public class MensajeContacto {
     @Id @GeneratedValue(strategy = GenerationType.IDENTITY) private Long id;
     @NotBlank private String nombre;

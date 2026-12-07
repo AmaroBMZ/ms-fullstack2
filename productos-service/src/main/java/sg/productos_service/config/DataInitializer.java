@@ -1,5 +1,7 @@
 package sg.productos_service.config;
 
+
+
 import java.math.BigDecimal;
 import java.util.List;
 
@@ -8,6 +10,9 @@ import org.springframework.stereotype.Component;
 
 import sg.productos_service.model.Producto;
 import sg.productos_service.repository.ProductoRepository;
+/**
+ * Carga los datos iniciales requeridos por productos sin duplicarlos en reinicios.
+ */
 
 @Component
 public class DataInitializer implements CommandLineRunner {
@@ -16,6 +21,7 @@ public class DataInitializer implements CommandLineRunner {
     public DataInitializer(ProductoRepository repository) {
         this.repository = repository;
     }
+    // Crea los datos iniciales que falten para que la aplicación pueda usarse al iniciar.
 
     @Override
     public void run(String... args) {

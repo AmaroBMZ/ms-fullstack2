@@ -1,0 +1,106 @@
+# Stack aislado para la prueba web de integración. PostgreSQL usa tmpfs,
+# por lo que los datos de prueba desaparecen al detener estos contenedores.
+name: sikosis-test
+services:
+  postgres-db:
+    image: postgres:15-alpine
+    container_name: sikosis-postgres-test
+    restart: "no"
+    environment:
+      POSTGRES_DB: postgres
+      POSTGRES_USER: test_app
+      POSTGRES_PASSWORD: test_only_password_123
+      USUARIOS_DB_PASSWORD: test_only_usuarios_123
+      PRODUCTOS_DB_PASSWORD: test_only_productos_123
+      ORDENES_DB_PASSWORD: test_only_ordenes_123
+      CONTACTO_DB_PASSWORD: test_only_contacto_123
+    ports: ["15434:5432"]
+    tmpfs: ["/var/lib/postgresql/data"]
+    volumes:
+      - ./docker/postgres/init.sql:/docker-entrypoint-initdb.d/01-init.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d postgres"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  postgres-provisioner:
+    image: postgres:15-alpine
+    container_name: sikosis-postgres-provisioner-test
+    restart: "no"
+    environment:
+      POSTGRES_USER: test_app
+      POSTGRES_PASSWORD: test_only_password_123
+      USUARIOS_DB_PASSWORD: test_only_usuarios_123
+      PRODUCTOS_DB_PASSWORD: test_only_productos_123
+      ORDENES_DB_PASSWORD: test_only_ordenes_123
+      CONTACTO_DB_PASSWORD: test_only_contacto_123
+    volumes:
+      - ./docker/postgres/provision-roles.sh:/provision-roles.sh:ro
+    entrypoint: ["/bin/sh", "/provision-roles.sh"]
+    depends_on:
+      postgres-db: {condition: service_healthy}
+
+  productos-service:
+    build: ./productos-service
+    container_name: sikosis-productos-test
+    restart: "no"
+    ports: ["18085:8081"]
+    environment:
+      SERVER_PORT: 8081
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres-db:5432/productos_db
+      SPRING_DATASOURCE_USERNAME: productos_app
+      SPRING_DATASOURCE_PASSWORD: test_only_productos_123
+      JWT_SECRET: MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=
+    depends_on:
+      postgres-db: {condition: service_healthy}
+      postgres-provisioner: {condition: service_completed_successfully}
+
+  usuarios-service:
+    build: ./usuarios-service
+    container_name: sikosis-usuarios-test
+    restart: "no"
+    ports: ["18086:8082"]
+    environment:
+      SERVER_PORT: 8082
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres-db:5432/usuarios_db
+      SPRING_DATASOURCE_USERNAME: usuarios_app
+      SPRING_DATASOURCE_PASSWORD: test_only_usuarios_123
+      JWT_SECRET: MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=
+      ADMIN_INITIAL_EMAIL: admin@sikosis.cl
+      ADMIN_INITIAL_PASSWORD: IntegrationAdmin123!
+      SELLER_INITIAL_EMAIL: vendedor@sikosis.cl
+      SELLER_INITIAL_PASSWORD: IntegrationSeller123!
+    depends_on:
+      postgres-db: {condition: service_healthy}
+      postgres-provisioner: {condition: service_completed_successfully}
+
+  ordenes-service:
+    build: ./ordenes-service
+    container_name: sikosis-ordenes-test
+    restart: "no"
+    ports: ["18087:8083"]
+    environment:
+      SERVER_PORT: 8083
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres-db:5432/ordenes_db
+      SPRING_DATASOURCE_USERNAME: ordenes_app
+      SPRING_DATASOURCE_PASSWORD: test_only_ordenes_123
+      JWT_SECRET: MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=
+    depends_on:
+      postgres-db: {condition: service_healthy}
+      postgres-provisioner: {condition: service_completed_successfully}
+
+  contacto-service:
+    build: ./contacto-service
+    container_name: sikosis-contacto-test
+    restart: "no"
+    ports: ["18088:8084"]
+    environment:
+      SERVER_PORT: 8084
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres-db:5432/contacto_db
+      SPRING_DATASOURCE_USERNAME: contacto_app
+      SPRING_DATASOURCE_PASSWORD: test_only_contacto_123
+      JWT_SECRET: MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=
+    depends_on:
+      postgres-db: {condition: service_healthy}
+      postgres-provisioner: {condition: service_completed_successfully}

@@ -1,5 +1,7 @@
 package sg.productos_service.security;
 
+
+
 import java.io.IOException;
 import java.util.List;
 
@@ -15,12 +17,16 @@ import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+/**
+ * Filtro de seguridad que valida el token Bearer y establece la identidad y los roles de la solicitud.
+ */
 
 @Component
 public class JwtAuthenticationFilter extends OncePerRequestFilter {
     private final JwtService jwtService;
 
     public JwtAuthenticationFilter(JwtService jwtService) { this.jwtService = jwtService; }
+    // Lee el encabezado Bearer, valida el JWT y carga identidad y roles en el contexto de seguridad.
 
     @Override
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain chain)

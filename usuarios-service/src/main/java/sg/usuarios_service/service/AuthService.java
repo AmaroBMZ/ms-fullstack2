@@ -1,5 +1,7 @@
 package sg.usuarios_service.service;
 
+
+
 import java.util.List;
 import java.util.Locale;
 
@@ -21,6 +23,9 @@ import sg.usuarios_service.model.Usuario;
 import sg.usuarios_service.repository.RolRepository;
 import sg.usuarios_service.repository.UsuarioRepository;
 import sg.usuarios_service.security.JwtService;
+/**
+ * Aplica las reglas de negocio de usuarios y coordina la lectura y escritura por el repositorio.
+ */
 
 @Service
 public class AuthService {
@@ -36,6 +41,7 @@ public class AuthService {
         this.passwordEncoder = passwordEncoder;
         this.jwtService = jwtService;
     }
+    // Normaliza los identificadores, valida duplicados, asigna el rol Cliente, cifra la clave y devuelve un JWT.
 
     @Transactional
     public AuthResponse registrar(RegisterRequest request) {
@@ -61,6 +67,7 @@ public class AuthService {
         usuario.getRoles().add(rol("ROLE_CLIENTE"));
         return respuesta(usuarios.save(usuario));
     }
+    // Comprueba que la cuenta esté activa y que la contraseña coincida antes de emitir el JWT.
 
     @Transactional(readOnly = true)
     public AuthResponse iniciar(LoginRequest request) {
@@ -72,11 +79,20 @@ public class AuthService {
         return respuesta(usuario);
     }
 
+    // Renueva el JWT mientras el token actual siga siendo válido.
+    @Transactional(readOnly = true)
+    public AuthResponse refrescar(String correo) {
+        return respuesta(buscar(correo));
+    }
+    // Carga los datos del usuario autenticado y los transforma al DTO público.
+
     @Transactional(readOnly = true)
     public UsuarioDto obtenerPerfil(String correo) { return dto(buscar(correo)); }
+    // Lista las cuentas y oculta los campos internos al convertirlas a DTO.
 
     @Transactional(readOnly = true)
     public List<UsuarioDto> listarUsuarios() { return usuarios.findAll().stream().map(this::dto).toList(); }
+    // Busca una cuenta por identificador para la consulta administrativa.
 
     @Transactional(readOnly = true)
     public UsuarioDto obtenerUsuarioAdmin(Long id) {
@@ -84,6 +100,7 @@ public class AuthService {
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Usuario no encontrado."));
         return dto(usuario);
     }
+    // Valida los datos, cifra la clave, asigna el rol permitido y persiste la cuenta.
 
     @Transactional
     public UsuarioDto crearUsuarioAdmin(UsuarioAdminRequest request) {
@@ -102,6 +119,7 @@ public class AuthService {
         usuario.getRoles().add(rol(rolValido(request.rol())));
         return dto(usuarios.save(usuario));
     }
+    // Actualiza una cuenta, valida sus identificadores y cifra una clave nueva si se entregó.
 
     @Transactional
     public UsuarioDto actualizarUsuarioAdmin(Long id, UsuarioAdminRequest request) {
@@ -124,6 +142,7 @@ public class AuthService {
         usuario.getRoles().add(rol(rolValido(request.rol())));
         return dto(usuarios.save(usuario));
     }
+    // Modifica los datos de perfil del usuario autenticado sin cambiar su rol.
 
     @Transactional
     public UsuarioDto actualizarPerfil(String correo, PerfilRequest request) {
@@ -137,6 +156,7 @@ public class AuthService {
         usuario.setNacimiento(request.nacimiento());
         return dto(usuarios.save(usuario));
     }
+    // Verifica la clave actual y actualiza correo o contraseña con las reglas definidas.
 
     @Transactional
     public AuthResponse actualizarCredenciales(String correoActual, CambioCredencialesRequest request) {
@@ -153,19 +173,23 @@ public class AuthService {
         }
         return respuesta(usuarios.save(usuario));
     }
+    // Obtiene una cuenta activa usando el correo normalizado.
 
     private Usuario buscar(String correo) {
         return usuarios.findByCorreoIgnoreCase(normalizar(correo))
                 .filter(Usuario::isActivo)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Usuario no encontrado."));
     }
+    // Recupera el rol inicial desde PostgreSQL o informa si falta su carga inicial.
 
     private Rol rol(String nombre) {
         return roles.findByNombre(nombre)
                 .orElseThrow(() -> new IllegalStateException("Falta el rol inicial " + nombre));
     }
+    // Limpia el correo y lo pasa a minúsculas para comparar y persistir de forma consistente.
 
     private String normalizar(String correo) { return correo.trim().toLowerCase(Locale.ROOT); }
+    // Aplica el límite de bytes UTF-8 aceptado por BCrypt.
 
     private void validarLongitudClave(String clave) {
         if (clave.getBytes(java.nio.charset.StandardCharsets.UTF_8).length < 12
@@ -173,6 +197,7 @@ public class AuthService {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
                     "La contraseña debe tener entre 12 y 72 bytes en UTF-8.");
     }
+    // Normaliza el nombre del rol y limita la asignación a los perfiles permitidos.
 
     private String rolValido(String nombre) {
         String normalizado = nombre.startsWith("ROLE_") ? nombre : "ROLE_" + nombre.toUpperCase(Locale.ROOT);
@@ -180,6 +205,7 @@ public class AuthService {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "El rol no está permitido.");
         return normalizado;
     }
+    // Copia los campos de la solicitud administrativa a la entidad Usuario.
 
     private void copiarDatos(Usuario usuario, UsuarioAdminRequest request) {
         usuario.setNombre(request.nombre().trim());
@@ -191,11 +217,13 @@ public class AuthService {
         usuario.setNacimiento(request.nacimiento());
         usuario.setActivo(Boolean.TRUE.equals(request.activo()));
     }
+    // Genera el token Bearer y arma la respuesta de autenticación sin exponer la contraseña.
 
     private AuthResponse respuesta(Usuario usuario) {
         List<String> nombresRoles = usuario.getRoles().stream().map(Rol::getNombre).sorted().toList();
         return new AuthResponse(jwtService.generar(usuario.getCorreo(), nombresRoles), "Bearer", dto(usuario));
     }
+    // Convierte la entidad Usuario al formato de respuesta que puede recibir el frontend.
 
     private UsuarioDto dto(Usuario u) {
         String rol = u.getRoles().stream().map(Rol::getNombre).sorted().findFirst().orElse("ROLE_CLIENTE");
